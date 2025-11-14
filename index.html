@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>💰ລະບົບຝາກ-ຖອນເງິນ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="shortcut icon" href="Bank-icon.png" type="image/x-icon">
+    <!-- Google Font "Sarabun" -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ibarra+Real+Nova:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Lato:wght@300;700&family=Libre+Baskerville&family=Montserrat+Alternates:wght@300;400;500;600&family=Montserrat:wght@400;500;600;700;800&family=Noto+Sans+Lao:wght@300;400;500&family=Nunito:wght@200&family=Playfair+Display:ital@1&family=Poppins:wght@300;400;500;600&display=swap">
+    <style>
+        /* ตั้งค่าฟอนต์เริ่มต้น */
+        body {
+            font-family: 'Noto Sans Lao', 'Sarabun', sans-serif;
+        }
+        /* ไล่สีพื้นหลัง */
+        body {
+            background-image: linear-gradient(to right top, #667eea, #7068e8, #7a61e5, #845ae1, #8d52dc, #934ed9, #9a48d6, #a042d3, #a53ed0, #ab3acd, #b036ca, #b532c7);
+        }
+        /* Custom scrollbar (optional but nice) */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        /* ไล่สีปุ่ม */
+        .btn-gradient {
+            background-image: linear-gradient(to right, #667eea 0%, #764ba2 51%, #667eea 100%);
+            transition: 0.5s;
+            background-size: 200% auto;
+            color: white;
+        }
+        .btn-gradient:hover {
+            background-position: right center; /* change the direction of the change here */
+        }
+        /* ไล่สีปุ่มลบ */
+        .btn-gradient-red {
+            background-image: linear-gradient(to right, #e53e3e 0%, #c53030 51%, #e53e3e 100%);
+            transition: 0.5s;
+            background-size: 200% auto;
+            color: white;
+        }
+        .btn-gradient-red:hover {
+            background-position: right center;
+        }
+
+        /* สถานะการเชื่อมต่อ */
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-left: 8px;
+            animation: pulse 2s infinite;
+        }
+        .status-loading {
+            background-color: #f59e0b; /* yellow-500 */
+        }
+        .status-online {
+            background-color: #10b981; /* green-500 */
+            animation: none;
+        }
+        .status-offline {
+            background-color: #ef4444; /* red-500 */
+            animation: none;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800 p-4 md:p-8">
+
+    <!-- Global Loading Spinner -->
+    <div id="global-loader" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center hidden">
+        <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-white"></div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="max-w-7xl mx-auto bg-white bg-opacity-90 rounded-2xl shadow-2xl p-6 md:p-8 backdrop-blur-sm">
+        
+        <!-- 1. Header -->
+        <header class="mb-6 pb-4 border-b border-gray-300">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div>
+                    <h1 class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#667eea] to-[#764ba2]">
+                        💰 Deposit-withdrawal System
+                    </h1>
+                    <p class="text-xl text-gray-600">ML Design & Developer Company</p>
+                </div>
+                <div id="sheet-status-container" class="mt-4 md:mt-0 text-lg font-semibold flex items-center p-3 bg-gray-100 rounded-lg shadow-inner">
+                    <span id="sheet-status-text">ກໍາລັງເຊື່ອມຕໍ່...</span>
+                    <span id="sheet-status-dot" class="status-dot status-loading"></span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Grid Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Column 1: Actions & Forms -->
+            <div class="lg:col-span-1 space-y-6">
+                
+                <!-- 1.1 Quick Actions -->
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold mb-4 border-b pb-2">ດໍາເນີນການດ່ວນ</h2>
+                    <div class="flex flex-col space-y-3">
+                        <button id="btn-setup-sheets" class="btn-gradient font-bold py-2 px-4 rounded-lg shadow-md hover:shadow-xl w-full">🚀 ຕິດຕັ້ງຊີດ (ຄັ້ງທໍາອິດ)</button>
+                        <button id="btn-test-connection" class="btn-gradient font-bold py-2 px-4 rounded-lg shadow-md hover:shadow-xl w-full">🔗 ທົດສອບການເຊື່ອມຕໍ່</button>
+                        <button id="btn-load-data" class="btn-gradient font-bold py-2 px-4 rounded-lg shadow-md hover:shadow-xl w-full">📥 ໂຫຼດຂໍ້ມູນຈາກ Google Sheet</button>
+                    </div>
+                </div>
+
+                <!-- 2. Student Management -->
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold mb-4 border-b pb-2">👤 ຈັດການຂໍ້ມູນລູກຄ້າ</h2>
+                    <form id="form-add-student" class="space-y-4">
+                        <div>
+                            <label for="s-name" class="block text-sm font-medium text-gray-700">ຊື່-ນາມສະກຸນ</label>
+                            <input type="text" id="s-name" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                        </div>
+                        <div>
+                            <label for="s-id" class="block text-sm font-medium text-gray-700">ລະຫັດລູກຄ້າ</label>
+                            <input type="text" id="s-id" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="s-class" class="block text-sm font-medium text-gray-700">ສັງກັດ/ຝ່າຍ</label>
+                                <input type="text" id="s-class" value="RM" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                            </div>
+                            <div>
+                                <label for="s-number" class="block text-sm font-medium text-gray-700">ເລກທີ</label>
+                                <input type="number" id="s-number" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-gradient font-bold py-2 px-4 rounded-lg shadow-md hover:shadow-xl w-full">➕ ເພີ່ມລູກຄ້າ</button>
+                    </form>
+                </div>
+
+                <!-- 4. Save Transaction -->
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold mb-4 border-b pb-2">💸 ບັນທຶກລາຍການ ຝາກ-ຖອນ</h2>
+                    <form id="form-save-transaction" class="space-y-4">
+                        <div>
+                            <label for="t-student" class="block text-sm font-medium text-gray-700">ເລືອກລູກຄ້າ</label>
+                            <select id="t-student" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                                <option value="">--- ກະລຸນາເລືອກ ---</option>
+                            </select>
+                        </div>
+                        <div class="text-center font-semibold text-lg text-blue-600" id="t-current-balance-container" style="display: none;">
+                            ຍອດເຫຼືອ: <span id="t-current-balance">0.00</span> LAK
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="t-date" class="block text-sm font-medium text-gray-700">ວັນທີ</label>
+                                <input type="date" id="t-date" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                            </div>
+                            <div>
+                                <label for="t-type" class="block text-sm font-medium text-gray-700">ປະເພດ</label>
+                                <select id="t-type" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                                    <option>ຝາກ</option>
+                                    <option>ຖອນ</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="t-amount" class="block text-sm font-medium text-gray-700">ຈໍານວນເງິນ</label>
+                            <input type="number" id="t-amount" step="0.01" min="0" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                        </div>
+                        <div>
+                            <label for="t-note" class="block text-sm font-medium text-gray-700">ໝາຍເຫດ</label>
+                            <input type="text" id="t-note" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                        </div>
+                        <button type="submit" class="btn-gradient font-bold py-2 px-4 rounded-lg shadow-md hover:shadow-xl w-full">💾 ບັນທຶກລາຍການ</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Column 2: Summaries & Student List -->
+            <div class="lg:col-span-2 space-y-6">
+
+                <!-- 6. Summary Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-gradient-to-r from-green-500 to-green-600 text-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-lg font-semibold">ຍອດລວມເງິນຝາກ</h3>
+                        <p id="summary-deposit" class="text-2xl font-bold">LAK 0.00</p>
+                    </div>
+                    <div class="bg-gradient-to-r from-red-500 to-red-600 text-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-lg font-semibold">ຍອດລວມເງິນຖອນ</h3>
+                        <p id="summary-withdraw" class="text-2xl font-bold">LAK 0.00</p>
+                    </div>
+                    <div class="bg-gradient-to-r from-blue-500 to-blue-600 text-white p-6 rounded-lg shadow-lg">
+                        <h3 class="text-lg font-semibold">ຍອດເຫຼືອທັງໝົດ</h3>
+                        <p id="summary-total" class="text-2xl font-bold">LAK 0.00</p>
+                    </div>
+                </div>
+                
+                <!-- 3. Student List -->
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <h2 class="text-2xl font-semibold mb-4 border-b pb-2">👨‍🎓 ລາຍຊື່ລູກຄ້າທັງໝົດ</h2>
+                    <input type="text" id="search-student" placeholder="ຄົ້ນຫາລູກຄ້າ (ຊື່, ລະຫັດ, ຝ່າຍ, ເລກທີ)..." class="mb-4 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                    
+                    <div class="flex justify-between items-center mb-2 text-sm text-gray-600">
+                        <span id="student-count-display">ສະແດງ 0 ຈາກ 0 ຄົນ</span>
+                    </div>
+
+                    <!-- Student Table Container -->
+                    <div class="max-h-96 overflow-y-auto border rounded-lg">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50 sticky top-0">
+                                <tr>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ເລກທີ</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ລະຫັດລູກຄ້າ</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ຊື່-ນາມສະກຸນ</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ຍອດເຫຼືອ</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ຈັດການ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="student-list-table" class="bg-white divide-y divide-gray-200">
+                                <!-- Data will be injected by JS -->
+                                <tr><td colspan="5" class="p-4 text-center text-gray-500">ບໍ່ມີຂໍ້ມູນລູກຄ້າ</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <button id="btn-show-more" class="mt-4 btn-gradient w-full font-bold py-2 px-4 rounded-lg shadow-md hover:shadow-xl">ສະແດງເພີ່ມເຕີມ (20 ຄົນ)</button>
+                </div>
+            </div>
+
+            <!-- Full Width Section: History, Graph, Leaderboard -->
+            <div class="lg:col-span-3 grid grid-cols-1 md:grid-cols-5 gap-6">
+
+                <!-- 5. Transaction History -->
+                <div class="bg-white p-6 rounded-lg shadow-lg md:col-span-3">
+                    <h2 class="text-2xl font-semibold mb-4 border-b pb-2">📜 ປະຫວັດລາຍການ</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                        <input type="text" id="search-history-name" placeholder="ຄົ້ນຫາຊື່..." class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                        <input type="date" id="search-history-start" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                        <input type="date" id="search-history-end" class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                    </div>
+                    <div class="flex flex-wrap gap-2 mb-4">
+                        <button id="btn-search-history" class="btn-gradient text-sm font-bold py-2 px-4 rounded-lg shadow-md hover:shadow-xl flex-grow sm:flex-grow-0">🔍 ຄົ້ນຫາ</button>
+                        <button id="btn-clear-search-history" class="bg-gray-200 text-gray-700 text-sm font-bold py-2 px-4 rounded-lg shadow-md hover:bg-gray-300 flex-grow sm:flex-grow-0">🗑️ ລ້າງການຄົ້ນຫາ</button>
+                        <button id="btn-show-all-history" class="bg-gray-200 text-gray-700 text-sm font-bold py-2 px-4 rounded-lg shadow-md hover:bg-gray-300 flex-grow sm:flex-grow-0">📋 ສະແດງທັງໝົດ</button>
+                    </div>
+                    
+                    <div class="max-h-96 overflow-y-auto border rounded-lg">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50 sticky top-0">
+                                <tr>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ວັນທີ/ເວລາ</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ຊື່</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ປະເພດ</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ຈໍານວນ</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ຍອດເຫຼືອ</th>
+                                    <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ໝາຍເຫດ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transaction-history-table" class="bg-white divide-y divide-gray-200">
+                                <!-- Data will be injected by JS -->
+                                <tr><td colspan="6" class="p-4 text-center text-gray-500">ບໍ່ມີຂໍ້ມູນລາຍການ</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- 7. Graph & 6. Leaderboard -->
+                <div class="md:col-span-2 space-y-6">
+                    <!-- Leaderboard -->
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4 border-b pb-2">🏆 ລໍາດັບຍອດເຫຼືອເງິນຝາກ</h2>
+                        <ul id="leaderboard-list" class="max-h-60 overflow-y-auto space-y-2">
+                             <li class="text-center text-gray-500">ບໍ່ມີຂໍ້ມູນ</li>
+                        </ul>
+                    </div>
+                    
+                    <!-- Graph -->
+                    <div class="bg-white p-6 rounded-lg shadow-lg">
+                        <h2 class="text-2xl font-semibold mb-4 border-b pb-2">📊 ກຼາບປຽບທຽບຍອດເງິນ</h2>
+                        <div class="max-h-96">
+                            <canvas id="balance-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- 9. Footer -->
+        <footer class="mt-8 pt-4 border-t border-gray-300 text-center text-gray-600">
+            <div class="flex justify-between items-center text-sm">
+                <div>
+                    ສະຖານະ Google Sheet: <span id="footer-sync-status" class="font-semibold text-green-600">ເປັນປະຈຸບັນ</span>
+                    | ຊິ້ງຂໍ້ມູນລ່າສຸດ: <span id="footer-last-sync" class="font-semibold">N/A</span>
+                </div>
+                <div>
+                    © 2025 ລະບົບຮັບເງິນຝາກ-ຖອນເງິນ | ຜູ້ພັດທະນາ LarDev - V.1
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Student History Modal (using SweetAlert2, controlled by JS) -->
+
+    <script>
+        // ######################################################################
+        // ########## ⚠️ สำคัญมาก! ⚠️ #########################################
+        // ########## 
+        // ########## ให้คัดลอก URL ของ Web App ที่ได้จากการ Deploy Google Apps Script 
+        // ########## มาวางในเครื่องหมายคำพูดด้านล่างนี้
+        // ##########
+        // ######################################################################
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbzeVJNeryEsV-M_WwZvcEvgdX9Jbt5wCrQpRAquTyyJXealTkFKvLY1LYUjCkjyoAy5FA/exec"; 
+        // ######################################################################
+
+        // --- Global State ---
+        let allStudents = [];
+        let allTransactions = [];
+        let displayedStudentCount = 20;
+        let balanceChart = null;
+
+        // --- DOM Elements ---
+        const dom = {
+            loader: document.getElementById('global-loader'),
+            sheetStatus: {
+                text: document.getElementById('sheet-status-text'),
+                dot: document.getElementById('sheet-status-dot'),
+            },
+            footer: {
+                status: document.getElementById('footer-sync-status'),
+                lastSync: document.getElementById('footer-last-sync'),
+            },
+            buttons: {
+                setup: document.getElementById('btn-setup-sheets'),
+                test: document.getElementById('btn-test-connection'),
+                load: document.getElementById('btn-load-data'),
+                showMore: document.getElementById('btn-show-more'),
+                searchHistory: document.getElementById('btn-search-history'),
+                clearSearchHistory: document.getElementById('btn-clear-search-history'),
+                showAllHistory: document.getElementById('btn-show-all-history'),
+            },
+            forms: {
+                addStudent: document.getElementById('form-add-student'),
+                saveTransaction: document.getElementById('form-save-transaction'),
+            },
+            inputs: {
+                student: {
+                    name: document.getElementById('s-name'),
+                    id: document.getElementById('s-id'),
+                    class: document.getElementById('s-class'),
+                    number: document.getElementById('s-number'),
+                },
+                transaction: {
+                    student: document.getElementById('t-student'),
+                    date: document.getElementById('t-date'),
+                    type: document.getElementById('t-type'),
+                    amount: document.getElementById('t-amount'),
+                    note: document.getElementById('t-note'),
+                    currentBalanceContainer: document.getElementById('t-current-balance-container'),
+                    currentBalance: document.getElementById('t-current-balance'),
+                },
+                search: {
+                    student: document.getElementById('search-student'),
+                    historyName: document.getElementById('search-history-name'),
+                    historyStart: document.getElementById('search-history-start'),
+                    historyEnd: document.getElementById('search-history-end'),
+                }
+            },
+            displays: {
+                studentListTable: document.getElementById('student-list-table'),
+                studentCount: document.getElementById('student-count-display'),
+                transactionHistoryTable: document.getElementById('transaction-history-table'),
+                summary: {
+                    deposit: document.getElementById('summary-deposit'),
+                    withdraw: document.getElementById('summary-withdraw'),
+                    total: document.getElementById('summary-total'),
+                },
+                leaderboard: document.getElementById('leaderboard-list'),
+                chart: document.getElementById('balance-chart').getContext('2d'),
+            }
+        };
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            if (GAS_URL === "") {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'ຍັງບໍ່ໄດ້ຕັ້ງຄ່າ!',
+                    text: 'ກະລຸນາເປີດໄຟລ໌ index.html ແລະ ໃສ່ GAS_URL ທີ່ໄດ້ຈາກການ deploy Google Apps Script ກ່ອນ',
+                    confirmButtonColor: '#667eea',
+                });
+                setSheetStatus('offline', 'ຍັງບໍ່ໄດ້ຕັ້ງຄ່າ GAS_URL');
+                return;
+            }
+
+            // Set default transaction date to today
+            dom.inputs.transaction.date.valueAsDate = new Date();
+            
+            // Add Event Listeners
+            setupEventListeners();
+            
+            // Initial data load
+            fetchData('loadAllData');
+        });
+
+        function setupEventListeners() {
+            dom.buttons.setup.addEventListener('click', handleSetupSheets);
+            dom.buttons.test.addEventListener('click', handleTestConnection);
+            dom.buttons.load.addEventListener('click', () => fetchData('loadAllData'));
+            dom.buttons.showMore.addEventListener('click', handleShowMore);
+            
+            dom.forms.addStudent.addEventListener('submit', handleSaveStudent);
+            dom.forms.saveTransaction.addEventListener('submit', handleSaveTransaction);
+            
+            dom.inputs.search.student.addEventListener('input', () => renderStudentList());
+            dom.inputs.transaction.student.addEventListener('change', updateCurrentBalanceDisplay);
+
+            dom.buttons.searchHistory.addEventListener('click', () => renderTransactionHistory());
+            dom.buttons.clearSearchHistory.addEventListener('click', handleClearSearch);
+            dom.buttons.showAllHistory.addEventListener('click', () => {
+                handleClearSearch();
+                renderTransactionHistory();
+            });
+        }
+
+        // --- API Communication ---
+        async function fetchData(action, payload = {}) {
+            setSheetStatus('loading', 'ກໍາລັງໂຫຼດ...');
+            dom.loader.classList.remove('hidden');
+
+            try {
+                const response = await fetch(GAS_URL, {
+                    method: 'POST',
+                    mode: 'cors',
+                    cache: 'no-cache',
+                    credentials: 'omit',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8', // Use text/plain for GAS POST
+                    },
+                    body: JSON.stringify({ action, ...payload })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Network response was not ok: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    setSheetStatus('online', 'ເຊື່ອມຕໍ່ສໍາເລັດ');
+                    handleDataResponse(data);
+                } else {
+                    throw new Error(data.message || 'ເກີດຂໍ້ຜິດພາດຈາກ server');
+                }
+
+            } catch (error) {
+                console.error('Fetch Error:', error);
+                setSheetStatus('offline', 'ການເຊື່ອມຕໍ່ຫຼົ້ມເຫຼວ');
+                Swal.fire({
+                    icon: 'error',
+                    title: 'ການເຊື່ອມຕໍ່ຫຼົ້ມເຫຼວ',
+                    text: error.message,
+                    confirmButtonColor: '#667eea',
+                });
+            } finally {
+                dom.loader.classList.add('hidden');
+                updateSyncStatus();
+            }
+        }
+
+        function handleDataResponse(data) {
+            // console.log('Received data:', data);
+            switch (data.action) {
+                case 'test':
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'ທົດສອບສໍາເລັດ!',
+                        text: data.message,
+                        confirmButtonColor: '#667eea',
+                    });
+                    break;
+                case 'setup':
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'ຕັ້ງຄ່າສໍາເລັດ!',
+                        text: data.message,
+                        confirmButtonColor: '#667eea',
+                    });
+                    break;
+                case 'loadAllData':
+                    allStudents = data.students || [];
+                    allTransactions = data.transactions || [];
+                    displayedStudentCount = 20; // Reset show more
+                    renderAll();
+                    break;
+                case 'saveStudent':
+                    Swal.fire({ icon: 'success', title: 'ເພີ່ມລູກຄ້າສໍາເລັດ!', showConfirmButton: false, timer: 1500 });
+                    allStudents.push(data.student);
+                    dom.forms.addStudent.reset();
+                    dom.inputs.student.class.value = 'ML'; // Reset default
+                    renderAll();
+                    break;
+                case 'saveTransaction':
+                    Swal.fire({ icon: 'success', title: 'ບັນທຶກລາຍການສໍາເລັດ!', showConfirmButton: false, timer: 1500 });
+                    // Add new transaction
+                    allTransactions.push(data.transaction);
+                    // Update student balance in local state
+                    const studentToUpdate = allStudents.find(s => s.StudentID === data.transaction.StudentID);
+                    if (studentToUpdate) {
+                        studentToUpdate.Balance = data.newBalance;
+                    }
+                    // Reset form
+                    dom.forms.saveTransaction.reset();
+                    dom.inputs.transaction.date.valueAsDate = new Date();
+                    dom.inputs.transaction.currentBalanceContainer.style.display = 'none';
+                    // Re-render
+                    renderAll();
+                    break;
+                case 'deleteStudent':
+                    Swal.fire({ icon: 'success', title: 'ລຶບລູກຄ້າສໍາເລັດ!', showConfirmButton: false, timer: 1500 });
+                    // Remove student and their transactions from local state
+                    allStudents = allStudents.filter(s => s.StudentID !== data.studentId);
+                    allTransactions = allTransactions.filter(t => t.StudentID !== data.studentId);
+                    renderAll();
+                    break;
+            }
+        }
+
+        // --- Render Functions ---
+        function renderAll() {
+            renderStudentList();
+            renderTransactionHistory();
+            renderSummaryCards();
+            renderLeaderboard();
+            renderBalanceChart();
+            updateStudentDropdowns();
+        }
+
+        function renderStudentList() {
+            const searchTerm = dom.inputs.search.student.value.toLowerCase();
+            const filteredStudents = allStudents.filter(s => {
+                return (
+                    s.Name.toLowerCase().includes(searchTerm) ||
+                    s.StudentID.toLowerCase().includes(searchTerm) ||
+                    (s.Class && s.Class.toLowerCase().includes(searchTerm)) ||
+                    (s.Number && s.Number.toString().includes(searchTerm))
+                );
+            }).sort((a, b) => a.Number - b.Number); // Sort by student number
+
+            const studentsToDisplay = filteredStudents.slice(0, displayedStudentCount);
+            const tableBody = dom.displays.studentListTable;
+
+            if (studentsToDisplay.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-500">ບໍ່ພົບຂໍ້ມູນລູກຄ້າ</td></tr>`;
+            } else {
+                tableBody.innerHTML = studentsToDisplay.map(s => `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 whitespace-nowrap">${s.Number}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">${s.StudentID}</td>
+                        <td class="px-4 py-3 whitespace-nowrap font-medium">${s.Name}</td>
+                        <td class="px-4 py-3 whitespace-nowrap font-semibold ${s.Balance >= 0 ? 'text-green-600' : 'text-red-600'}">${formatCurrency(s.Balance)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm space-x-2">
+                            <button class="text-blue-600 hover:text-blue-900" onclick="handleShowHistory('${s.StudentID}')">📊 ປະຫວັດ</button>
+                            <button class="text-red-600 hover:text-red-900" onclick="handleDeleteStudent('${s.StudentID}', '${s.Name}')">🗑️ ລຶບ</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+
+            // Update count
+            dom.displays.studentCount.textContent = `ສະແດງ ${studentsToDisplay.length} ຈາກ ${filteredStudents.length} ຄົນ (ທັງໝົດ ${allStudents.length} ຄົນ)`;
+
+            // Show/hide "Show More" button
+            if (filteredStudents.length > displayedStudentCount) {
+                dom.buttons.showMore.style.display = 'block';
+                const remaining = Math.min(20, filteredStudents.length - displayedStudentCount);
+                dom.buttons.showMore.textContent = `ສະແດງເພີ່ມເຕີມ (${remaining} ຄົນ)`;
+            } else {
+                dom.buttons.showMore.style.display = 'none';
+            }
+        }
+
+        function renderTransactionHistory() {
+            const tableBody = dom.displays.transactionHistoryTable;
+            const filtered = filterTransactions();
+
+            if (filtered.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-gray-500">ບໍ່ພົບຂໍ້ມູນລາຍການ</td></tr>`;
+                return;
+            }
+
+            tableBody.innerHTML = filtered.map(t => {
+                const dateTime = new Date(t.Timestamp);
+                const date = dateTime.toLocaleDateString('th-TH');
+                const time = dateTime.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                const isDeposit = t.Type === 'ຝາກ';
+                return `
+                    <tr class="hover:bg-gray-50 ${isDeposit ? 'bg-green-50' : 'bg-red-50'}">
+                        <td class="px-3 py-3 whitespace-nowrap text-sm">${date} ${time}</td>
+                        <td class="px-3 py-3 whitespace-nowrap text-sm font-medium">${t.Name}</td>
+                        <td class="px-3 py-3 whitespace-nowrap text-sm font-semibold ${isDeposit ? 'text-green-600' : 'text-red-600'}">${t.Type}</td>
+                        <td class="px-3 py-3 whitespace-nowrap text-sm text-right">${formatCurrency(t.Amount)}</td>
+                        <td class="px-3 py-3 whitespace-nowrap text-sm text-right font-semibold">${formatCurrency(t.RunningBalance)}</td>
+                        <td class="px-3 py-3 whitespace-nowrap text-sm text-gray-500">${t.Note || ''}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderSummaryCards() {
+            let totalDeposit = 0;
+            let totalWithdraw = 0;
+
+            allTransactions.forEach(t => {
+                if (t.Type === 'ຝາກ') {
+                    totalDeposit += parseFloat(t.Amount);
+                } else {
+                    totalWithdraw += parseFloat(t.Amount);
+                }
+            });
+
+            const totalBalance = totalDeposit - totalWithdraw;
+
+            dom.displays.summary.deposit.textContent = `LAK${formatCurrency(totalDeposit)}`;
+            dom.displays.summary.withdraw.textContent = `LAK${formatCurrency(totalWithdraw)}`;
+            dom.displays.summary.total.textContent = `LAK${formatCurrency(totalBalance)}`;
+            dom.displays.summary.total.className = `text-2xl font-bold ${totalBalance >= 0 ? '' : 'text-red-300'}`;
+        }
+
+        function renderLeaderboard() {
+            const list = dom.displays.leaderboard;
+            const sortedStudents = [...allStudents].sort((a, b) => b.Balance - a.Balance);
+
+            if (sortedStudents.length === 0) {
+                list.innerHTML = `<li class="text-center text-gray-500">ບໍ່ມີຂໍ້ມູນ</li>`;
+                return;
+            }
+
+            list.innerHTML = sortedStudents.map((s, index) => `
+                <li class="flex justify-between items-center p-2 rounded ${index % 2 === 0 ? 'bg-gray-50' : ''}">
+                    <span class="font-medium">${index + 1}. ${s.Name}</span>
+                    <span class="font-bold ${s.Balance >= 0 ? 'text-green-600' : 'text-red-600'}">${formatCurrency(s.Balance)}</span>
+                </li>
+            `).join('');
+        }
+
+        function renderBalanceChart() {
+            const sortedStudents = [...allStudents].sort((a, b) => b.Balance - a.Balance);
+            const labels = sortedStudents.map(s => s.Name);
+            const data = sortedStudents.map(s => s.Balance);
+
+            const colors = data.map(balance => balance >= 0 ? 'rgba(75, 192, 192, 0.6)' : 'rgba(255, 99, 132, 0.6)');
+            const borderColors = data.map(balance => balance >= 0 ? 'rgba(75, 192, 192, 1)' : 'rgba(255, 99, 132, 1)');
+
+            if (balanceChart) {
+                balanceChart.destroy();
+            }
+
+            balanceChart = new Chart(dom.displays.chart, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'ຍອດເງິນຍັງເຫຼືອ (ກີບ)',
+                        data: data,
+                        backgroundColor: colors,
+                        borderColor: borderColors,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateStudentDropdowns() {
+            const select = dom.inputs.transaction.student;
+            const currentVal = select.value;
+            select.innerHTML = '<option value="">--- ກະລຸນາເລືອກ ---</option>';
+            
+            // Sort students by number
+            const sorted = [...allStudents].sort((a, b) => a.Number - b.Number);
+            
+            sorted.forEach(s => {
+                select.innerHTML += `<option value="${s.StudentID}">${s.Number}. ${s.Name}</option>`;
+            });
+            select.value = currentVal; // Preserve selection if still valid
+        }
+
+        function updateCurrentBalanceDisplay() {
+            const studentId = dom.inputs.transaction.student.value;
+            const container = dom.inputs.transaction.currentBalanceContainer;
+            if (!studentId) {
+                container.style.display = 'none';
+                return;
+            }
+            
+            const student = allStudents.find(s => s.StudentID === studentId);
+            if (student) {
+                dom.inputs.transaction.currentBalance.textContent = `${formatCurrency(student.Balance)}`;
+                dom.inputs.transaction.currentBalance.className = student.Balance >= 0 ? 'text-green-600' : 'text-red-600';
+                container.style.display = 'block';
+            } else {
+                container.style.display = 'none';
+            }
+        }
+        
+        // --- Event Handlers ---
+        function handleSetupSheets() {
+             Swal.fire({
+                title: 'ຢືນຢັນການຕິດຕັ້ງຊີດ?',
+                text: "ລະບົບຈະສ້າງຊີດ 'Students' ແລະ 'Transactions' ພ້ອມຫົວຕາຕະລາງທີ່ຈໍາເປັນ (ຫາກຍັງບໍ່ມີ)",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#667eea',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'ຢືນຢັນ',
+                cancelButtonText: 'ຍົກເລີກ'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    fetchData('setup');
+                }
+            });
+        }
+
+        function handleTestConnection() {
+            fetchData('test');
+        }
+
+        function handleShowMore() {
+            displayedStudentCount += 20;
+            if (displayedStudentCount > 100) {
+                displayedStudentCount = 100; // Max 100
+            }
+            renderStudentList();
+        }
+
+        function handleSaveStudent(e) {
+            e.preventDefault();
+            const student = {
+                name: dom.inputs.student.name.value.trim(),
+                studentId: dom.inputs.student.id.value.trim(),
+                class: dom.inputs.student.class.value.trim(),
+                number: parseInt(dom.inputs.student.number.value),
+            };
+
+            // Validation
+            if (!student.name || !student.studentId || !student.class || !student.number) {
+                Swal.fire('ຂໍ້ມູນບໍ່ຄົບ', 'ກະລຸນາໃສ່ຂໍ້ມູນລູກຄ້າໃຫ້ຄົບຖ້ວນ', 'warning');
+                return;
+            }
+            if (allStudents.some(s => s.StudentID === student.studentId)) {
+                Swal.fire('ລະຫັດລູກຄ້າຊໍ້າ', 'ມີລະຫັດລູກຄ້ານີ້ໃນລະບົບແລ້ວ', 'error');
+                return;
+            }
+
+            fetchData('saveStudent', student);
+        }
+
+        function handleSaveTransaction(e) {
+            e.preventDefault();
+            const studentId = dom.inputs.transaction.student.value;
+            const student = allStudents.find(s => s.StudentID === studentId);
+            
+            if (!student) {
+                Swal.fire('ຂໍ້ຜິດພາດ', 'ກະລຸນາເລືອກລູກຄ້າ', 'warning');
+                return;
+            }
+            
+            const transaction = {
+                studentId: studentId,
+                studentName: student.Name, // Include name for history
+                date: dom.inputs.transaction.date.value,
+                type: dom.inputs.transaction.type.value,
+                amount: parseFloat(dom.inputs.transaction.amount.value),
+                note: dom.inputs.transaction.note.value.trim(),
+            };
+
+            // Validation
+            if (transaction.type === 'ຖອນ' && transaction.amount > student.Balance) {
+                Swal.fire('ຍອດເງິນບໍ່ພໍ', `ລູກຄ້າມີເງິນ ${formatCurrency(student.Balance)} ກີບ ບໍ່ສາມາດຖອນ ${formatCurrency(transaction.amount)} ກີບໄດ້`, 'error');
+                return;
+            }
+            if (transaction.amount <= 0) {
+                 Swal.fire('ຈໍານວນເງິນບໍ່ຖືກຕ້ອງ', 'ຈໍານວນເງິນຕ້ອງຫຼາຍກວ່າ 0', 'warning');
+                return;
+            }
+
+            fetchData('saveTransaction', transaction);
+        }
+
+        window.handleShowHistory = function(studentId) {
+            const student = allStudents.find(s => s.StudentID === studentId);
+            if (!student) return;
+
+            const studentTransactions = allTransactions
+                .filter(t => t.StudentID === studentId)
+                .sort((a, b) => new Date(b.Timestamp) - new Date(a.Timestamp)); // Newest first
+
+            let totalDeposit = 0;
+            let totalWithdraw = 0;
+
+            const historyHtml = studentTransactions.map(t => {
+                const dateTime = new Date(t.Timestamp);
+                const date = dateTime.toLocaleDateString('th-TH');
+                const time = dateTime.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                const isDeposit = t.Type === 'ຝາກ';
+                
+                if (isDeposit) totalDeposit += t.Amount;
+                else totalWithdraw += t.Amount;
+                
+                return `
+                    <tr class="${isDeposit ? 'bg-green-50' : 'bg-red-50'}">
+                        <td class="p-2">${date} ${time}</td>
+                        <td class="p-2 font-semibold ${isDeposit ? 'text-green-600' : 'text-red-600'}">${t.Type}</td>
+                        <td class="p-2 text-right">${formatCurrency(t.Amount)}</td>
+                        <td class="p-2 text-right">${formatCurrency(t.RunningBalance)}</td>
+                        <td class="p-2 text-gray-600">${t.Note || ''}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            Swal.fire({
+                title: `ປະຫວັດຂອງ ${student.Name}`,
+                html: `
+                    <div class="text-left">
+                        <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+                            <div class="p-2 bg-green-100 rounded">
+                                <div class="text-sm">ລວມຝາກ</div>
+                                <div class="text-lg font-bold text-green-700">${formatCurrency(totalDeposit)}</div>
+                            </div>
+                            <div class="p-2 bg-red-100 rounded">
+                                <div class="text-sm">ລວມຖອນ</div>
+                                <div class="text-lg font-bold text-red-700">${formatCurrency(totalWithdraw)}</div>
+                            </div>
+                            <div class="p-2 bg-blue-100 rounded">
+                                <div class="text-sm">ຍັງເຫຼືອ</div>
+                                <div class="text-lg font-bold text-blue-700">${formatCurrency(student.Balance)}</div>
+                            </div>
+                        </div>
+                        <div class="max-h-60 overflow-y-auto border rounded">
+                            <table class="w-full text-sm">
+                                <thead class="bg-gray-100 sticky top-0">
+                                    <tr>
+                                        <th class="p-2 text-left">ວັນທີ/ເວລາ</th>
+                                        <th class="p-2 text-left">ປະເພດ</th>
+                                        <th class="p-2 text-right">ຈໍານວນ</th>
+                                        <th class="p-2 text-right">ຍອດເຫຼືອ</th>
+                                        <th class="p-2 text-left">ໝາຍເຫດ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${historyHtml || '<tr><td colspan="5" class="p-4 text-center">ບໍ່ມີປະຫວັດ</td></tr>'}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                `,
+                width: '800px',
+                confirmButtonText: 'ປິດ',
+                confirmButtonColor: '#667eea',
+            });
+        }
+
+        window.handleDeleteStudent = function(studentId, studentName) {
+            const student = allStudents.find(s => s.StudentID === studentId);
+            if (student.Balance !== 0) {
+                Swal.fire(
+                    'ບໍ່ສາມາດລຶບໄດ້',
+                    `ລູກຄ້າ "${studentName}" ຍັງມີຍອດເຫຼືອ ${formatCurrency(student.Balance)} ກີບ ກະລຸນາຖອນເງິນອອກໃຫ້ເປັນ 0 ກ່ອນ`,
+                    'error'
+                );
+                return;
+            }
+            
+            Swal.fire({
+                title: `ແນ່ໃຈຫຼືບໍ່ວ່າຕ້ອງການລຶບ ${studentName}?`,
+                text: "ການດໍາເນີນການນີ້ຈະລຶບລູກຄ້າ ແລະ ປະຫວັດລາຍການທັງໝົດຂອງລູກຄ້າຄົນນີ້! (ບໍ່ສາມາດກູ້ຄືນໄດ້)",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#e53e3e',
+                cancelButtonColor: '#a0aec0',
+                confirmButtonText: 'ແມ່ນ, ລຶບເລີຍ!',
+                cancelButtonText: 'ຍົກເລີກ'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    fetchData('deleteStudent', { studentId: studentId });
+                }
+            });
+        }
+
+        function filterTransactions() {
+            const name = dom.inputs.search.historyName.value.toLowerCase();
+            const start = dom.inputs.search.historyStart.value;
+            const end = dom.inputs.search.historyEnd.value;
+
+            const startDate = start ? new Date(start) : null;
+            if (startDate) startDate.setHours(0, 0, 0, 0);
+
+            const endDate = end ? new Date(end) : null;
+            if (endDate) endDate.setHours(23, 59, 59, 999);
+
+            return allTransactions.filter(t => {
+                const tDate = new Date(t.Timestamp);
+                const nameMatch = t.Name.toLowerCase().includes(name);
+                const startMatch = !startDate || tDate >= startDate;
+                const endMatch = !endDate || tDate <= endDate;
+                return nameMatch && startMatch && endMatch;
+            }).sort((a, b) => new Date(b.Timestamp) - new Date(a.Timestamp)); // Newest first
+        }
+
+        function handleClearSearch() {
+            dom.inputs.search.historyName.value = '';
+            dom.inputs.search.historyStart.value = '';
+            dom.inputs.search.historyEnd.value = '';
+            renderTransactionHistory();
+        }
+
+        // --- Utility Functions ---
+        function setSheetStatus(status, text) {
+            const dot = dom.sheetStatus.dot;
+            dom.sheetStatus.text.textContent = text;
+            
+            dot.classList.remove('status-loading', 'status-online', 'status-offline');
+            switch (status) {
+                case 'loading':
+                    dot.classList.add('status-loading');
+                    break;
+                case 'online':
+                    dot.classList.add('status-online');
+                    break;
+                case 'offline':
+                    dot.classList.add('status-offline');
+                    break;
+            }
+            dom.footer.status.textContent = text;
+            dom.footer.status.className = `font-semibold ${status === 'online' ? 'text-green-600' : 'text-red-600'}`;
+        }
+
+        function updateSyncStatus() {
+            const now = new Date();
+            dom.footer.lastSync.textContent = now.toLocaleTimeString('th-TH');
+        }
+
+        function formatCurrency(value) {
+            if (typeof value !== 'number') {
+                value = parseFloat(value) || 0;
+            }
+            return value.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+    </script>
+</body>
+</html>
